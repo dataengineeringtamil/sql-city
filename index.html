@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL CITY — learn SQL one getaway at a time</title>
+<meta name="description" content="An animated open-world crime-game style website that teaches SQL. Every row is a car, every table is a building, every query is a mission.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bungee&family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#05070e; --bg2:#0b0f1c; --panel:#0d1222; --line:#1c2440;
+  --pink:#ff2e88; --cyan:#22e4ff; --green:#3bff9e; --gold:#ffcc33;
+  --text:#e8ecff; --muted:#8a93b8;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;line-height:1.5;overflow-x:hidden}
+a{color:var(--cyan)}
+h2{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.04em;text-transform:uppercase;font-size:clamp(34px,5vw,58px);line-height:1}
+.kicker{font-family:'JetBrains Mono',monospace;color:var(--pink);font-size:13px;letter-spacing:.25em;text-transform:uppercase;margin-bottom:10px}
+section{padding:90px 5vw;position:relative}
+.wrap{max-width:1320px;margin:0 auto}
+
+/* ---------- HUD ---------- */
+.hud{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;gap:20px;padding:10px 22px;
+  background:linear-gradient(180deg,rgba(5,7,14,.92),rgba(5,7,14,.55));backdrop-filter:blur(6px);border-bottom:1px solid rgba(255,46,136,.25)}
+.logo{font-family:Bungee,sans-serif;font-size:22px;color:#fff;text-decoration:none;text-shadow:0 0 12px var(--pink),2px 2px 0 var(--pink)}
+.logo span{color:var(--cyan)}
+.hud nav{display:flex;gap:16px;margin-left:12px}
+.hud nav a{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);text-decoration:none;text-transform:uppercase;letter-spacing:.12em}
+.hud nav a:hover{color:#fff}
+.hud .right{margin-left:auto;display:flex;align-items:center;gap:18px}
+.stars{display:flex;gap:3px}
+.star{width:20px;height:20px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);background:#2a3150;transition:transform .3s,background .3s}
+.star.on{background:var(--gold);filter:drop-shadow(0 0 6px var(--gold));transform:scale(1.15)}
+.cash{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:20px;color:var(--green);text-shadow:0 0 10px rgba(59,255,158,.6);min-width:110px;text-align:right}
+.cash.bump{animation:bump .5s}
+@keyframes bump{30%{transform:scale(1.3)}}
+
+/* ---------- HERO ---------- */
+.hero{height:100vh;min-height:560px;padding:0;overflow:hidden}
+#heroCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero-content{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 20px;pointer-events:none}
+.title{font-family:Bungee,sans-serif;font-size:clamp(64px,15vw,200px);line-height:.9;transform:rotate(-7deg) skewX(-6deg);
+  background:linear-gradient(180deg,#fff 0%,#ffe08a 35%,var(--pink) 70%,#8d1bff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(5px 5px 0 #12001f) drop-shadow(0 0 28px rgba(255,46,136,.55));animation:titleIn 1s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes titleIn{from{transform:rotate(-7deg) skewX(-6deg) scale(.3);opacity:0}}
+.tagline{margin-top:34px;font-family:Anton,sans-serif;font-size:clamp(18px,2.4vw,28px);letter-spacing:.06em;text-transform:uppercase;text-shadow:0 2px 12px #000}
+.tagline b{color:var(--cyan);font-weight:400}
+.btns{margin-top:30px;display:flex;gap:16px;flex-wrap:wrap;justify-content:center;pointer-events:auto}
+.btn{font-family:Anton,sans-serif;font-size:20px;letter-spacing:.08em;text-transform:uppercase;padding:14px 30px;border:2px solid var(--pink);background:var(--pink);color:#fff;cursor:pointer;
+  text-decoration:none;transform:skewX(-10deg);box-shadow:0 0 22px rgba(255,46,136,.6),6px 6px 0 #12001f;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:skewX(-10deg) translateY(-3px);box-shadow:0 0 34px rgba(255,46,136,.9),8px 9px 0 #12001f}
+.btn.ghost{background:rgba(5,7,14,.6);border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 18px rgba(34,228,255,.35),6px 6px 0 #12001f}
+.scroll-hint{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);z-index:2;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.3em;color:var(--muted);animation:float 2s infinite}
+@keyframes float{50%{transform:translate(-50%,6px)}}
+
+/* ---------- BOARD ---------- */
+.board{background:radial-gradient(ellipse at top,#140a2a 0%,var(--bg) 60%)}
+.board-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:28px}
+.board-head p{color:var(--muted);max-width:520px}
+.board-grid{display:grid;grid-template-columns:290px 1fr;gap:22px}
+.board-grid>*{min-width:0}
+.missions{display:flex;flex-direction:column;gap:10px}
+.mission{all:unset;cursor:pointer;display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:10px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);
+  border-left:4px solid var(--line);transition:border-color .2s,background .2s,transform .2s}
+.mission:hover{transform:translateX(4px);border-left-color:var(--cyan)}
+.mission.active{border-color:var(--pink);border-left-color:var(--pink);background:linear-gradient(90deg,rgba(255,46,136,.18),var(--panel))}
+.mission:focus-visible{outline:2px solid var(--cyan)}
+.mnum{font-family:Bungee,sans-serif;font-size:20px;color:var(--pink);text-align:center}
+.mname{font-family:Anton,sans-serif;font-size:18px;letter-spacing:.04em;text-transform:uppercase;line-height:1.1}
+.mtag{display:block;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:.05em;text-transform:none}
+.mstat{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--gold)}
+.mission.done .mstat{color:var(--green)}
+.play{min-width:0}
+.brief{background:var(--panel);border:1px solid var(--line);padding:16px 18px;margin-bottom:14px;display:flex;gap:16px;align-items:flex-start}
+.brief .badge{font-family:Bungee,sans-serif;color:#05070e;background:var(--gold);padding:6px 10px;font-size:14px;white-space:nowrap;transform:skewX(-8deg)}
+.brief h3{font-family:Anton,sans-serif;font-weight:400;font-size:24px;text-transform:uppercase;letter-spacing:.04em}
+.brief p{color:#c3c9e6;font-size:15px}
+.freeroam{display:none;background:var(--panel);border:1px dashed var(--cyan);padding:14px 16px;margin-bottom:14px;gap:12px;flex-wrap:wrap;align-items:end}
+.freeroam.show{display:flex}
+.freeroam label{display:flex;flex-direction:column;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--cyan);letter-spacing:.1em;gap:4px}
+.freeroam select{background:#060a16;color:#fff;border:1px solid var(--line);padding:8px 10px;font-family:'JetBrains Mono',monospace;font-size:13px}
+.sqlbox{position:relative;background:#060913;border:1px solid var(--line);border-top:3px solid var(--cyan);padding:16px 18px;font-family:'JetBrains Mono',monospace;font-size:clamp(13px,1.6vw,17px);min-height:92px;white-space:pre-wrap;margin-bottom:14px}
+.sqlbox::before{content:'QUERY.SQL';position:absolute;top:-3px;right:0;background:var(--cyan);color:#05070e;font-size:10px;padding:2px 8px;letter-spacing:.15em;font-weight:700}
+.caret{display:inline-block;width:.6em;height:1.1em;background:var(--cyan);vertical-align:-3px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.k{color:var(--pink);font-weight:700}.f{color:var(--cyan)}.n{color:var(--gold)}.s{color:var(--green)}.p{color:#7c86ad}.id{color:#e8ecff}
+.mapwrap{position:relative;overflow:hidden;border:1px solid var(--line);background:#070a14;box-shadow:0 0 0 1px #000,0 20px 60px rgba(0,0,0,.6)}
+#city{display:block;width:100%;height:auto;aspect-ratio:1000/520}
+.controls{position:absolute;top:10px;right:10px;display:flex;gap:6px}
+.ctl{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;background:rgba(5,7,14,.85);color:#fff;border:1px solid var(--line);padding:6px 10px;cursor:pointer;letter-spacing:.08em}
+.ctl:hover{border-color:var(--cyan)}
+.ctl.on{background:var(--cyan);color:#05070e;border-color:var(--cyan)}
+.status{position:absolute;left:10px;top:10px;font-family:'JetBrains Mono',monospace;font-size:12px;background:rgba(5,7,14,.85);border:1px solid var(--line);padding:6px 10px;color:var(--gold)}
+.banner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.55),transparent 70%)}
+.banner.show{animation:banner 3.2s ease forwards}
+.banner .big{font-family:Anton,sans-serif;font-size:clamp(40px,8vw,96px);color:var(--gold);letter-spacing:.04em;text-shadow:0 0 30px rgba(255,204,51,.7),4px 4px 0 #3a2300;transform:skewX(-8deg)}
+.banner .small{font-family:Anton,sans-serif;font-size:clamp(18px,3vw,30px);color:#fff;letter-spacing:.12em;text-shadow:0 2px 10px #000}
+.banner .small b{color:var(--green);font-weight:400}
+@keyframes banner{0%{opacity:0;transform:scale(1.6)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+.result{margin-top:14px;background:var(--panel);border:1px solid var(--line)}
+.result-head{display:flex;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.12em;color:var(--green)}
+.tbl-scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-family:'JetBrains Mono',monospace;font-size:13px}
+th{text-align:left;color:var(--cyan);font-weight:700;padding:8px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 14px;border-bottom:1px solid #111830;white-space:nowrap}
+td.num{color:var(--gold)}
+tr.flash td{animation:rowIn .9s ease}
+@keyframes rowIn{0%{background:rgba(59,255,158,.45);transform:translateX(-10px)}100%{background:transparent}}
+.empty td{color:var(--muted);font-style:italic}
+
+/* ---------- RULES ---------- */
+.rules{background:linear-gradient(180deg,var(--bg),#07101a)}
+.rules>.wrap>p{color:var(--muted);max-width:720px;margin:14px 0 34px}
+.signs{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.sign{position:relative;padding:18px 18px 16px;border-radius:10px;border:3px solid #fff;color:#fff;box-shadow:0 10px 0 #02040a,0 0 0 4px rgba(0,0,0,.4);min-height:150px}
+.sign.green{background:#0a7a3e}.sign.blue{background:#1347b8}
+.sign::after{content:'';position:absolute;left:50%;bottom:-34px;width:10px;height:30px;background:#5b6280;transform:translateX(-50%);z-index:-1}
+.sign .exit{position:absolute;top:-14px;right:14px;background:#fff;color:#0a7a3e;font-family:Anton,sans-serif;font-size:13px;padding:2px 10px;border-radius:4px;letter-spacing:.06em}
+.sign.blue .exit{color:#1347b8}
+.sign .clause{font-family:Anton,sans-serif;font-size:30px;letter-spacing:.04em;line-height:1}
+.sign .arrow{float:right;font-size:28px;line-height:1}
+.sign p{font-size:14px;margin-top:8px;color:#e6fff0}
+.sign .where{font-family:'JetBrains Mono',monospace;font-size:11px;margin-top:8px;opacity:.85}
+.note{margin-top:60px;font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--muted);border-left:3px solid var(--gold);padding-left:14px}
+
+/* ---------- RECORDS ---------- */
+.records .grid2{display:grid;grid-template-columns:1.5fr 1fr;gap:22px;margin-top:30px}
+.records .grid2>*{min-width:0}
+.records .result-head{color:var(--pink)}
+.records p.small{color:var(--muted);margin-top:16px;font-size:14px}
+footer{padding:40px 5vw;text-align:center;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+footer .logo{font-size:16px}
+
+/* ---------- RESPONSIVE ---------- */
+@media (max-width:980px){
+  .board-grid{grid-template-columns:1fr}
+  .missions{flex-direction:row;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+  .mission{min-width:220px;scroll-snap-align:start}
+  .signs{grid-template-columns:repeat(2,1fr)}
+  .records .grid2{grid-template-columns:1fr}
+  .hud nav{display:none}
+}
+@media (max-width:560px){
+  section{padding:70px 4vw}
+  .hud{padding:8px 12px;gap:10px}
+  .logo{font-size:17px}
+  .star{width:14px;height:14px}
+  .cash{font-size:15px;min-width:0}
+  .signs{grid-template-columns:1fr}
+  .brief{flex-direction:column}
+  .controls{top:auto;bottom:8px;right:8px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<!-- ============ HUD ============ -->
+<header class="hud">
+  <a class="logo" href="#top">SQL<span>·</span>CITY</a>
+  <nav><a href="#board">Missions</a><a href="#rules">Rules of the road</a><a href="#records">City records</a></nav>
+  <div class="right">
+    <div class="stars" id="stars" aria-label="Missions passed"></div>
+    <div class="cash" id="cash">$0</div>
+  </div>
+</header>
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="top">
+  <canvas id="heroCanvas" aria-hidden="true"></canvas>
+  <div class="hero-content">
+    <h1 class="title">SQL<br>CITY</h1>
+    <p class="tagline">Every <b>row</b> is a car · Every <b>table</b> is a building · Every <b>query</b> is a mission</p>
+    <div class="btns">
+      <a class="btn" href="#board">▶ Start missions</a>
+      <a class="btn ghost" href="#records">City records</a>
+    </div>
+  </div>
+  <div class="scroll-hint">SCROLL ▼</div>
+</section>
+
+<!-- ============ MISSION BOARD ============ -->
+<section class="board" id="board">
+  <div class="wrap">
+    <div class="board-head">
+      <div><div class="kicker">// mission board</div><h2>Pull the job</h2></div>
+      <p>Pick a mission. Watch the query get typed, then watch the city run it: every clause is a place on the map, every row is a car making its way to RESULT.</p>
+    </div>
+    <div class="board-grid">
+      <div class="missions" id="missionList" role="tablist"></div>
+      <div class="play">
+        <div class="brief"><div class="badge" id="briefReward">$500</div><div><h3 id="briefTitle">First Ride</h3><p id="briefText"></p></div></div>
+        <div class="freeroam" id="freeroam">
+          <label>SELECT<select id="frSelect"></select></label>
+          <label>WHERE<select id="frWhere"></select></label>
+          <label>ORDER BY<select id="frOrder"></select></label>
+          <label>LIMIT<select id="frLimit"></select></label>
+          <button class="ctl on" id="frRun" type="button">RUN QUERY ▶</button>
+        </div>
+        <div class="sqlbox" id="sqlbox" aria-live="polite"></div>
+        <div class="mapwrap">
+          <canvas id="city" width="1000" height="520" aria-label="Animated city map running the query"></canvas>
+          <div class="status" id="status">STANDBY</div>
+          <div class="controls">
+            <button class="ctl" id="replay" type="button">↻ REPLAY</button>
+            <button class="ctl spd on" data-s="1" type="button">1x</button>
+            <button class="ctl spd" data-s="2" type="button">2x</button>
+            <button class="ctl spd" data-s="4" type="button">4x</button>
+          </div>
+          <div class="banner" id="banner"><div class="big">MISSION PASSED</div><div class="small" id="bannerSmall"></div></div>
+        </div>
+        <div class="result">
+          <div class="result-head"><span>▣ RESULT</span><span id="rowCount">0 rows</span></div>
+          <div class="tbl-scroll"><table id="resultTable"><thead></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RULES OF THE ROAD ============ -->
+<section class="rules" id="rules">
+  <div class="wrap">
+    <div class="kicker">// rules of the road</div>
+    <h2>The order things really happen</h2>
+    <p>You <em>write</em> SELECT first, but the city <em>runs</em> it almost last. Follow the exits in this order and every query makes sense: pick the building, filter, group, then decide what to show, sort it, and cut it off.</p>
+    <div class="signs" id="signs"></div>
+    <p class="note">That's why you can't use a SELECT alias inside WHERE: when the checkpoint runs, the alias hasn't been painted on the car yet.</p>
+  </div>
+</section>
+
+<!-- ============ RECORDS ============ -->
+<section class="records" id="records">
+  <div class="wrap">
+    <div class="kicker">// city records</div>
+    <h2>The raw tables</h2>
+    <div class="grid2">
+      <div class="result"><div class="result-head"><span>▣ cars</span><span>7 rows</span></div><div class="tbl-scroll"><table id="carsTable"></table></div></div>
+      <div class="result"><div class="result-head"><span>▣ crews</span><span>5 rows</span></div><div class="tbl-scroll"><table id="crewsTable"></table></div></div>
+    </div>
+    <p class="small">Notice the gaps: the Rustbucket's owner (5) isn't in any crew, and the Sunset Saints (6) own no cars. An inner JOIN drops both.</p>
+  </div>
+</section>
+
+<footer><span class="logo">SQL<span>·</span>CITY</span><br>All names, cars and crews are fictional. Built with vanilla JS and one canvas.</footer>
+
+<script>
+'use strict';
+/* =========================================================
+   DATA
+   ========================================================= */
+const CARS = [
+  {id:1, model:'Viper X',    color:'Red',    district:'Neon Hills', speed:220, owner_id:1},
+  {id:2, model:'Nightshade', color:'Purple', district:'Harbor',     speed:185, owner_id:2},
+  {id:3, model:'Stingray',   color:'Blue',   district:'Downtown',   speed:140, owner_id:3},
+  {id:4, model:'Blaze GT',   color:'Orange', district:'Neon Hills', speed:205, owner_id:1},
+  {id:5, model:'Rustbucket', color:'Brown',  district:'Harbor',     speed:95,  owner_id:5},
+  {id:6, model:'Hornet',     color:'Yellow', district:'Downtown',   speed:170, owner_id:2},
+  {id:7, model:'Phantom',    color:'Black',  district:'Harbor',     speed:160, owner_id:4},
+];
+const CREWS = [
+  {id:1, crew:'Chrome Kings',  boss:'Dex Marlow'},
+  {id:2, crew:'Night Owls',    boss:'Vera Kade'},
+  {id:3, crew:'Harbor Rats',   boss:'Salty Pete'},
+  {id:4, crew:'Ghost Riders',  boss:'Mira Vex'},
+  {id:6, crew:'Sunset Saints', boss:'Rico Santos'},
+];
+const CAR_COLS = ['id','model','color','district','speed','owner_id'];
+const PAINT = {Red:'#ff3b4e',Purple:'#a24bff',Blue:'#2f7bff',Orange:'#ff8a1f',Brown:'#9a6a3a',Yellow:'#ffd400',Black:'#3a4058'};
+const CREW_PAINT = {1:'#c9d3e8',2:'#6f5bff',3:'#2fbf8f',4:'#e8e8ff',6:'#ff7a3a'};
+
+/* =========================================================
+   MISSIONS
+   ========================================================= */
+const MISSIONS = [
+  {title:'First Ride', tag:'SELECT *', reward:500,
+   sql:'SELECT *\nFROM cars;', plan:{cols:['*']},
+   brief:'Every car in the garage rolls out and drives straight to RESULT. SELECT * means "bring me every column", and with no other clauses you get every row, too.'},
+  {title:'Checkpoint', tag:'WHERE', reward:750,
+   sql:'SELECT model, speed\nFROM cars\nWHERE speed > 150;', plan:{cols:['model','speed'], where:{col:'speed',op:'>',val:150}},
+   brief:'The cops set up a speed check. WHERE tests every car one by one: only cars faster than 150 get through. Slowpokes get towed to the impound lot.'},
+  {title:'Street Race Rankings', tag:'ORDER BY', reward:1000,
+   sql:'SELECT model, speed\nFROM cars\nORDER BY speed DESC;', plan:{cols:['model','speed'], order:{col:'speed',dir:'DESC'}},
+   brief:'ORDER BY can\'t sort what hasn\'t arrived. Every car has to pull into the sorting yard first; then they line up fastest to slowest and leave in order.'},
+  {title:'Top 3 Getaway', tag:'LIMIT', reward:1250,
+   sql:'SELECT model, speed\nFROM cars\nORDER BY speed DESC\nLIMIT 3;', plan:{cols:['model','speed'], order:{col:'speed',dir:'DESC'}, limit:3},
+   brief:'Only three seats in the getaway boat. Sort first, then the toll gate lets exactly 3 cars through and slams shut. Everyone else is left in the dust.'},
+  {title:'Turf War', tag:'GROUP BY', reward:1500,
+   sql:'SELECT district,\n       COUNT(*) AS cars,\n       MAX(speed) AS top_speed\nFROM cars\nGROUP BY district;', plan:{group:true},
+   brief:'Each district gets its own parking lot. GROUP BY parks every car in its lot, then each lot sends ONE summary truck: how many cars (COUNT) and the fastest (MAX). Seven cars in, three rows out.'},
+  {title:'Crew Connections', tag:'JOIN', reward:2000,
+   sql:'SELECT c.model, cr.crew\nFROM cars c\nJOIN crews cr\n  ON c.owner_id = cr.id;', plan:{join:true},
+   brief:'Time to find out who drives for whom. For every car, a van leaves the crews building looking for owner_id = id. No match? An inner JOIN leaves that car behind, and any crew with no cars too.'},
+  {title:'Free Roam', tag:'build your own', reward:2500, free:true,
+   sql:'', plan:null,
+   brief:'Your city, your rules. Build a query from the dropdowns and hit RUN. Try a WHERE with a LIMIT but no ORDER BY, and see which cars make it.'},
+];
+
+const FREE = {
+  select:[['*','*'],['model, speed','model, speed'],['model, color','model, color'],['model, district','model, district'],['id, model, owner_id','id, model, owner_id']],
+  where:[['','(none)'],['speed > 150','speed > 150'],['speed > 180','speed > 180'],['speed < 160','speed < 160'],["district = 'Harbor'","district = 'Harbor'"],["district = 'Downtown'","district = 'Downtown'"],["district = 'Neon Hills'","district = 'Neon Hills'"],["color = 'Red'","color = 'Red'"]],
+  order:[['','(none)'],['speed DESC','speed DESC'],['speed ASC','speed ASC'],['model ASC','model ASC'],['model DESC','model DESC']],
+  limit:[['','(none)'],['1','1'],['2','2'],['3','3'],['5','5']],
+};
+
+/* =========================================================
+   REFERENCE EVALUATOR (what real SQL returns)
+   ========================================================= */
+function colsOf(plan){
+  if(plan.group) return ['district','cars','top_speed'];
+  if(plan.join) return ['model','crew'];
+  return plan.cols[0]==='*' ? CAR_COLS.slice() : plan.cols.slice();
+}
+function passWhere(w, car){
+  if(!w) return true;
+  const v = car[w.col];
+  if(w.op==='>') return v > w.val;
+  if(w.op==='<') return v < w.val;
+  return v === w.val;
+}
+function cmpBy(order){
+  return (a,b)=>{
+    const x=a[order.col], y=b[order.col];
+    const c = typeof x==='number' ? x-y : (x<y?-1:x>y?1:0);
+    return order.dir==='DESC' ? -c : c;
+  };
+}
+function computeSQL(plan){
+  const cols = colsOf(plan);
+  if(plan.group){
+    const g={};
+    CARS.forEach(c=>{ (g[c.district]=g[c.district]||{district:c.district,cars:0,top_speed:0}); g[c.district].cars++; g[c.district].top_speed=Math.max(g[c.district].top_speed,c.speed); });
+    return Object.keys(g).sort().map(k=>[g[k].district,g[k].cars,g[k].top_speed]);
+  }
+  if(plan.join){
+    const out=[]; CARS.forEach(c=>CREWS.forEach(cr=>{ if(c.owner_id===cr.id) out.push([c.model,cr.crew]); })); return out;
+  }
+  let rows = CARS.filter(c=>passWhere(plan.where,c));
+  if(plan.order) rows = rows.slice().sort(cmpBy(plan.order));
+  if(plan.limit!=null) rows = rows.slice(0,plan.limit);
+  return rows.map(r=>cols.map(c=>r[c]));
+}
+
+/* =========================================================
+   SYNTAX HIGHLIGHT
+   ========================================================= */
+const KW = new Set(['SELECT','FROM','WHERE','ORDER','BY','GROUP','LIMIT','JOIN','ON','AS','DESC','ASC','AND','OR','HAVING']);
+const FN = new Set(['COUNT','MAX','MIN','SUM','AVG']);
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function highlight(src){
+  let out='', re=/('[^']*'?)|(\d+)|([A-Za-z_][A-Za-z_0-9]*)|(\s+)|(.)/g, m;
+  while((m=re.exec(src))){
+    if(m[1]) out+=`<span class="s">${esc(m[1])}</span>`;
+    else if(m[2]) out+=`<span class="n">${m[2]}</span>`;
+    else if(m[3]){ const u=m[3].toUpperCase(); out+= KW.has(u)?`<span class="k">${m[3]}</span>`: FN.has(u)?`<span class="f">${m[3]}</span>`:`<span class="id">${m[3]}</span>`; }
+    else if(m[4]) out+=m[4];
+    else out+=`<span class="p">${esc(m[5])}</span>`;
+  }
+  return out;
+}
+
+/* =========================================================
+   ENTITY ENGINE
+   Every car/van/truck owns a task queue: move, wait, fade, call, until.
+   Invisible controller entities hold sync points.
+   ========================================================= */
+const W=1000, H=520;
+const world = {ents:[], speed:1, time:0, runId:0, active:false};
+const T = {
+  mv:(x,y,spd)=>({type:'move',x,y,spd}),
+  wt:(t)=>({type:'wait',t}),
+  fd:(to,dur=0.5)=>({type:'fade',to,dur,el:0,from:null}),
+  cl:(fn)=>({type:'call',fn}),
+  un:(cond)=>({type:'until',cond}),
+};
+function spawn(p){
+  const e = Object.assign({x:0,y:0,angle:0,target:0,alpha:1,kind:'car',w:46,h:22,spd:190,color:'#fff',label:'',tasks:[],bubble:null,finished:false,badge:null}, p);
+  e.do = (...ts)=>{ e.tasks.push(...ts); return e; };
+  world.ents.push(e);
+  return e;
+}
+function stepEntity(e, dt){
+  let budget = dt, guard = 0, moved=false;
+  while(e.tasks.length && guard++ < 50){
+    const t = e.tasks[0];
+    if(t.type==='move'){
+      const dx=t.x-e.x, dy=t.y-e.y, d=Math.hypot(dx,dy), sp=t.spd||e.spd;
+      if(d>0.01){ e.target=Math.atan2(dy,dx); moved=true; }
+      if(budget<=0) break;
+      if(sp*budget >= d){ e.x=t.x; e.y=t.y; budget -= d/sp; e.tasks.shift(); continue; }
+      e.x += dx/d*sp*budget; e.y += dy/d*sp*budget; budget=0; break;
+    } else if(t.type==='wait'){
+      if(budget<=0) break;
+      t.t -= budget;
+      if(t.t<=0){ budget=-t.t; e.tasks.shift(); continue; }
+      budget=0; break;
+    } else if(t.type==='fade'){
+      if(t.from===null) t.from=e.alpha;
+      if(budget<=0) break;
+      t.el += budget;
+      const k=Math.min(1,t.el/t.dur); e.alpha = t.from+(t.to-t.from)*k;
+      if(k>=1){ budget = t.el-t.dur; e.tasks.shift(); continue; }
+      budget=0; break;
+    } else if(t.type==='call'){
+      e.tasks.shift(); t.fn(e); continue;
+    } else if(t.type==='until'){
+      if(t.cond(e)){ e.tasks.shift(); continue; }
+      break;
+    }
+  }
+  // smooth steering toward heading
+  let da = e.target - e.angle; while(da>Math.PI) da-=2*Math.PI; while(da<-Math.PI) da+=2*Math.PI;
+  e.angle += da*Math.min(1, dt*(moved?12:6));
+  if(e.bubble){ e.bubble.t -= dt; if(e.bubble.t<=0) e.bubble=null; }
+}
+const done = (e)=>{ e.finished=true; };
+
+/* =========================================================
+   CITY MAP: static layer per mission (offscreen) + dynamic layer
+   ========================================================= */
+const city = document.getElementById('city');
+const cx = city.getContext('2d');
+const staticLayer = document.createElement('canvas'); staticLayer.width=W; staticLayer.height=H;
+const sx = staticLayer.getContext('2d');
+let scene = null; // per-mission dynamic props
+
+const G = {x:20,y:120,w:140,h:280, doorX:160, laneX:132, slotX:78};   // cars garage
+const R = {x:850,y:170,w:130,h:180, inX:868};                       // RESULT building
+const ROADY = 260;
+
+function rr(c,x,y,w,h,r){ c.beginPath(); c.roundRect ? c.roundRect(x,y,w,h,r) : c.rect(x,y,w,h); }
+function text(c,s,x,y,{size=12,font='JetBrains Mono',color='#fff',align='center',weight='700',base='middle'}={}){
+  c.font=`${weight} ${size}px "${font}", monospace`; c.fillStyle=color; c.textAlign=align; c.textBaseline=base; c.fillText(s,x,y);
+}
+function drawBuilding(c,{x,y,w,h},name,accent,sub){
+  c.save();
+  c.fillStyle='#0c1124'; c.strokeStyle=accent; c.lineWidth=2; rr(c,x,y,w,h,8); c.fill(); c.stroke();
+  c.shadowColor=accent; c.shadowBlur=14; c.strokeStyle=accent; c.lineWidth=1; rr(c,x+5,y+5,w-10,h-10,6); c.stroke(); c.shadowBlur=0;
+  c.fillStyle=accent; rr(c,x+w/2-50,y-14,100,26,4); c.fill();
+  text(c,name,x+w/2,y-1,{size:14,font:'Anton',weight:'400',color:'#05070e'});
+  if(sub) text(c,sub,x+w/2,y+h+14,{size:10,color:accent,weight:'400'});
+  c.restore();
+}
+function drawLot(c,x,y,w,h,label,accent){
+  c.save(); c.fillStyle='rgba(255,255,255,0.03)'; c.strokeStyle=accent; c.setLineDash([6,5]); c.lineWidth=1.5; rr(c,x,y,w,h,6); c.fill(); c.stroke(); c.setLineDash([]);
+  text(c,label,x+8,y+12,{size:10,color:accent,align:'left'}); c.restore();
+}
+function road(c,pts,width=44){
+  c.save(); c.lineCap='round'; c.lineJoin='round';
+  c.strokeStyle='#161c30'; c.lineWidth=width+6; c.beginPath(); pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])); c.stroke();
+  c.strokeStyle='#1d2540'; c.lineWidth=width; c.stroke();
+  c.strokeStyle='rgba(255,204,51,.35)'; c.lineWidth=2; c.setLineDash([14,12]); c.stroke(); c.setLineDash([]);
+  c.restore();
+}
+function drawBackdrop(c){
+  c.fillStyle='#070a14'; c.fillRect(0,0,W,H);
+  // city blocks for texture
+  c.fillStyle='#0a0f1e';
+  for(let gx=0; gx<W; gx+=50) for(let gy=0; gy<H; gy+=50){ if(((gx*7+gy*13)/50)%3<1) c.fillRect(gx+6,gy+6,38,38); }
+  c.strokeStyle='rgba(34,228,255,.05)'; c.lineWidth=1;
+  for(let gx=0; gx<=W; gx+=50){ c.beginPath(); c.moveTo(gx,0); c.lineTo(gx,H); c.stroke(); }
+  for(let gy=0; gy<=H; gy+=50){ c.beginPath(); c.moveTo(0,gy); c.lineTo(W,gy); c.stroke(); }
+}
+function drawGarageAndResult(c){
+  drawBuilding(c,G,'cars','#ff2e88','FROM');
+  c.save(); for(let k=0;k<7;k++){ c.strokeStyle='rgba(255,46,136,.25)'; c.strokeRect(G.slotX-26,G.y+20+k*38-13,52,26);} c.restore();
+  drawBuilding(c,R,'RESULT','#3bff9e','output');
+  text(c,'▣',R.x+R.w/2,R.y+R.h/2,{size:46,color:'rgba(59,255,158,.25)'});
+}
+function garageSlot(i){ return [G.slotX, G.y+20+i*38]; }
+
+/* ---------- entity drawing ---------- */
+function drawVehicle(c,e){
+  if(e.alpha<=0.01) return;
+  c.save(); c.globalAlpha=e.alpha; c.translate(e.x,e.y);
+  c.save(); c.rotate(e.angle);
+  const w=e.w, h=e.h;
+  // glow underneath
+  c.shadowColor=e.color; c.shadowBlur=10;
+  c.fillStyle=e.color; rr(c,-w/2,-h/2,w,h,6); c.fill(); c.shadowBlur=0;
+  if(e.kind==='car'){
+    c.fillStyle='rgba(5,7,14,.75)'; rr(c,-w/2+11,-h/2+3,w-24,h-6,4); c.fill();          // cabin
+    c.fillStyle='rgba(180,230,255,.55)'; c.fillRect(w/2-15,-h/2+4,4,h-8);               // windshield
+  } else if(e.kind==='van'){
+    c.fillStyle='rgba(5,7,14,.55)'; c.fillRect(-w/2+4,-h/2+3,w-16,h-6);
+    c.fillStyle='rgba(180,230,255,.6)'; c.fillRect(w/2-9,-h/2+3,4,h-6);
+  } else if(e.kind==='truck'){
+    c.fillStyle='#e8ecff'; rr(c,-w/2+3,-h/2+3,w-22,h-6,3); c.fill();
+    c.fillStyle='rgba(5,7,14,.7)'; c.fillRect(w/2-16,-h/2+3,12,h-6);
+  }
+  // headlights + taillights
+  c.fillStyle='#fff6c0'; c.shadowColor='#fff6c0'; c.shadowBlur=8;
+  c.fillRect(w/2-3,-h/2+2,3,4); c.fillRect(w/2-3,h/2-6,3,4);
+  c.fillStyle='#ff2040'; c.shadowColor='#ff2040';
+  c.fillRect(-w/2,-h/2+2,3,4); c.fillRect(-w/2,h/2-6,3,4);
+  c.restore();
+  // label (unrotated)
+  if(e.label){
+    const ly = e.labelBelow ? h/2+11 : -h/2-9;
+    c.font='700 10px "JetBrains Mono", monospace'; const tw=c.measureText(e.label).width+8;
+    c.fillStyle='rgba(5,7,14,.75)'; c.fillRect(-tw/2,ly-7,tw,14);
+    text(c,e.label,0,ly,{size:10,color:e.kind==='truck'?'#3bff9e':'#fff'});
+  }
+  if(e.badge){ c.fillStyle='#ffcc33'; c.beginPath(); c.arc(e.w/2+12,0,9,0,7); c.fill(); text(c,e.badge,e.w/2+12,0,{size:10,color:'#05070e'}); }
+  if(e.bubble){
+    const b=e.bubble; c.font='700 11px "JetBrains Mono", monospace'; const tw=c.measureText(b.text).width+14;
+    const by=-h/2-30; c.fillStyle=b.color; rr(c,-tw/2,by-11,tw,22,6); c.fill();
+    c.beginPath(); c.moveTo(-5,by+11); c.lineTo(5,by+11); c.lineTo(0,by+17); c.fill();
+    text(c,b.text,0,by,{size:11,color:b.dark?'#05070e':'#fff'});
+  }
+  c.restore();
+}
+function drawCity(){
+  cx.drawImage(staticLayer,0,0);
+  if(scene && scene.draw) scene.draw(cx, world.time);
+  const order={ctrl:-1,car:1,van:2,truck:3};
+  world.ents.filter(e=>e.kind!=='ctrl').sort((a,b)=>(order[a.kind]-order[b.kind])).forEach(e=>drawVehicle(cx,e));
+}
+
+/* =========================================================
+   MISSION SCENES
+   ========================================================= */
+function makeCars(){
+  return CARS.map((c,i)=>{ const [x,y]=garageSlot(i); return spawn({kind:'car',x,y,color:PAINT[c.color],label:c.model,data:c,idx:i}); });
+}
+function leaveGarage(e){ const [,y]=garageSlot(e.idx); return [T.mv(G.laneX,y), T.mv(G.laneX,ROADY), T.mv(G.doorX+10,ROADY)]; }
+function enterResult(e,row,y=ROADY,extra){ return [T.mv(R.inX,y), T.cl(()=>{ addRow(row); if(extra) extra(); }), T.fd(0,.45), T.cl(done)]; }
+
+/* ---- Generic pipeline: FROM → WHERE → ORDER BY → LIMIT → RESULT ---- */
+function scenePipeline(plan){
+  const cols = colsOf(plan);
+  const hasW=!!plan.where, hasO=!!plan.order, hasL=plan.limit!=null;
+  const CK={x:300}, IMP={x:200,y:388,w:200,h:112};
+  const Y={x:450,y:128,w:130,h:264, slotX:528, aisle:478};
+  const TL={x:730};
+  const st = {impounded:0, parked:[], gatePassed:0, sorted:false, phase:''};
+  // static
+  drawBackdrop(sx);
+  road(sx,[[G.doorX,ROADY],[R.x,ROADY]]);
+  if(hasW){
+    road(sx,[[CK.x,ROADY],[CK.x,IMP.y+20]],30);
+    drawLot(sx,IMP.x,IMP.y,IMP.w,IMP.h,'IMPOUND','#ff3b4e');
+    sx.fillStyle='#1a2038'; sx.strokeStyle='#ff3b4e'; rr(sx,CK.x-28,ROADY-74,56,34,5); sx.fill(); sx.stroke();
+    text(sx,'WHERE',CK.x,ROADY-63,{size:10,color:'#ff3b4e'});
+    text(sx,`${plan.where.col} ${plan.where.op} ${fmtVal(plan.where.val)}`,CK.x,ROADY-50,{size:9,color:'#fff',weight:'400'});
+  }
+  if(hasO){
+    drawLot(sx,Y.x,Y.y,Y.w,Y.h,'SORTING YARD','#22e4ff');
+    for(let k=0;k<7;k++){ const y=yardSlotY(k); sx.strokeStyle='rgba(34,228,255,.3)'; sx.strokeRect(Y.slotX-26,y-13,52,26); }
+    text(sx,`ORDER BY ${plan.order.col} ${plan.order.dir}`,Y.x+Y.w/2,Y.y+Y.h+14,{size:10,color:'#22e4ff',weight:'400'});
+  }
+  if(hasL){
+    sx.fillStyle='#1a2038'; sx.strokeStyle='#ffcc33'; rr(sx,TL.x-30,ROADY-78,60,36,5); sx.fill(); sx.stroke();
+    text(sx,'TOLL',TL.x,ROADY-66,{size:10,color:'#ffcc33'});
+    text(sx,`LIMIT ${plan.limit}`,TL.x,ROADY-52,{size:9,color:'#fff',weight:'400'});
+  }
+  drawGarageAndResult(sx);
+  function yardSlotY(k){ return Y.y+26+k*35; }
+
+  const cars = makeCars();
+  const live = ()=>cars;
+  cars.forEach((e,i)=>{
+    e.do(T.wt(i*0.8), ...leaveGarage(e), T.cl(stageWhere));
+  });
+  function stageWhere(e){
+    if(!hasW) return stageOrder(e);
+    e.do(T.mv(CK.x-14,ROADY), T.cl(()=>{ st.flash=world.time; }), T.wt(.35), T.cl(()=>{
+      const ok = passWhere(plan.where, e.data);
+      const v = e.data[plan.where.col];
+      e.bubble = {text:(ok?'✔ ':'✖ ')+fmtVal(v), color:ok?'#3bff9e':'#ff3b4e', dark:ok, t:1.1};
+      if(ok) stageOrder(e);
+      else { const k=st.impounded++; const px=IMP.x+36+(k%3)*64, py=IMP.y+38+Math.floor(k/3)*42;
+        e.do(T.mv(CK.x,ROADY+20), T.mv(CK.x,py), T.mv(px,py), T.fd(.45,.4), T.cl(done)); }
+    }));
+  }
+  function stageOrder(e){
+    if(!hasO) return stageLimit(e);
+    e.do(T.mv(Y.aisle,ROADY), T.cl(()=>{ const k=st.parked.length; st.parked.push(e); e.slot=k;
+      e.do(T.mv(Y.aisle,yardSlotY(k)), T.mv(Y.slotX,yardSlotY(k)), T.cl(x=>{x.target=0; x.inYard=true;})); }));
+  }
+  function stageLimit(e){
+    if(!hasL) return stageResult(e);
+    e.do(T.mv(TL.x-34,ROADY), T.cl(()=>{
+      if(st.gatePassed < plan.limit){ st.gatePassed++; st.gateFlash=world.time; e.bubble={text:`${st.gatePassed}/${plan.limit}`,color:'#ffcc33',dark:true,t:.8}; stageResult(e); }
+      else { e.bubble={text:'GATE CLOSED',color:'#ff3b4e',t:1.2}; e.do(T.wt(.3), T.fd(0,.7), T.cl(done)); }
+    }));
+  }
+  function stageResult(e){ e.do(...enterResult(e, cols.map(c=>e.data[c]))); }
+
+  // controller: sorting yard sync point — waits for EVERY surviving car
+  if(hasO){
+    const ctrl = spawn({kind:'ctrl'});
+    ctrl.do(
+      T.un(()=> st.parked.length + st.impounded === CARS.length && st.parked.every(c=>c.inYard)),
+      T.cl(()=>{ st.phase='SORTING…'; }), T.wt(.6),
+      T.cl(()=>{
+        const ranked = st.parked.slice().sort((a,b)=>cmpBy(plan.order)(a.data,b.data) || a.data.id-b.data.id);
+        ranked.forEach((c,k)=>{ c.rank=k; c.badge=String(k+1);
+          c.do(T.mv(Y.aisle-20-(k%3)*14,yardSlotY(c.slot)), T.mv(Y.aisle-20-(k%3)*14,yardSlotY(k)), T.mv(Y.slotX,yardSlotY(k)), T.cl(x=>{x.target=0; x.sortedIn=true;})); });
+        st.ranked = ranked;
+      }),
+      T.un(()=>st.ranked.every(c=>c.sortedIn)), T.cl(()=>{ st.phase='RELEASING IN ORDER'; st.sorted=true; }), T.wt(.5),
+      T.cl(ctl=>{
+        st.ranked.forEach((c,k)=>{
+          ctl.do(T.cl(()=>{ c.badge=null; c.do(T.mv(Y.x+Y.w+20,yardSlotY(k)), T.mv(Y.x+Y.w+40,ROADY), T.cl(stageLimit)); }), T.wt(.9));
+        });
+      })
+    );
+  }
+  finishWhen(()=>cars.every(c=>c.finished));
+
+  scene = {
+    st,
+    draw(c,t){
+      if(hasW){ // checkpoint flashing lights + barrier
+        const on = Math.floor(t*6)%2;
+        c.save(); c.shadowBlur=16;
+        c.fillStyle=on?'#ff2040':'#401018'; c.shadowColor='#ff2040'; c.beginPath(); c.arc(CK.x-12,ROADY-34,5,0,7); c.fill();
+        c.fillStyle=on?'#0c1640':'#2a5bff'; c.shadowColor='#2a5bff'; c.beginPath(); c.arc(CK.x+12,ROADY-34,5,0,7); c.fill();
+        c.restore();
+        // barrier drops across the road while a car is being checked
+        const down = st.flash && t-st.flash<.45;
+        c.save(); c.translate(CK.x+6,ROADY-24); c.rotate(down?Math.PI/2:-0.2);
+        c.fillStyle='#fff'; c.fillRect(0,-3,48,6); c.fillStyle='#ff3b4e'; for(let k=6;k<48;k+=12) c.fillRect(k,-3,6,6);
+        c.restore();
+      }
+      if(hasO && st.phase){ text(c,st.phase,Y.x+Y.w/2,Y.y-12,{size:11,color:'#22e4ff'}); }
+      if(hasL){
+        const closed = st.gatePassed>=plan.limit;
+        c.save(); c.translate(TL.x-6,ROADY-24); c.rotate(closed?Math.PI/2:-0.15);
+        c.fillStyle=closed?'#ff3b4e':'#3bff9e'; c.fillRect(0,-3,48,6);
+        c.fillStyle='#fff'; for(let k=0;k<48;k+=12) c.fillRect(k,-3,6,6);
+        c.restore();
+        text(c,`${st.gatePassed}/${plan.limit}`,TL.x,ROADY+36,{size:12,color:closed?'#ff3b4e':'#ffcc33'});
+      }
+    }
+  };
+  return cols;
+}
+function fmtVal(v){ return typeof v==='string' ? `'${v}'` : String(v); }
+
+/* ---- GROUP BY: one lot per district, one summary truck per lot ---- */
+function sceneGroup(){
+  const cols = ['district','cars','top_speed'];
+  const districts = [...new Set(CARS.map(c=>c.district))].sort();
+  const lots = districts.map((d,k)=>({d, cy:95+k*165, x:420, w:190, h:120, count:0, max:0, parked:0}));
+  const JX=300, MX=760;
+  drawBackdrop(sx);
+  road(sx,[[G.doorX,ROADY],[JX,ROADY]]);
+  lots.forEach(l=>{ road(sx,[[JX,ROADY],[JX+50,l.cy],[l.x,l.cy]],34); road(sx,[[l.x+l.w,l.cy],[MX,l.cy],[MX,ROADY]],34); });
+  road(sx,[[MX,ROADY],[R.x,ROADY]]);
+  lots.forEach(l=>{ sx.fillStyle='#070a14'; rr(sx,l.x,l.cy-l.h/2,l.w,l.h,6); sx.fill(); drawLot(sx,l.x,l.cy-l.h/2,l.w,l.h,'LOT: '+l.d.toUpperCase(),'#a24bff'); });
+  text(sx,'GROUP BY district',JX,ROADY+40,{size:10,color:'#a24bff',weight:'400'});
+  drawGarageAndResult(sx);
+  const lotOf = d=>lots.find(l=>l.d===d);
+  const cars = makeCars();
+  cars.forEach((e,i)=>{
+    const l = lotOf(e.data.district);
+    e.do(T.wt(i*0.7), ...leaveGarage(e), T.mv(JX,ROADY), T.mv(JX+50,l.cy), T.mv(l.x+14,l.cy), T.cl(()=>{
+      const k=l.parked++; const px=l.x+50+(k%3)*55, py=l.cy-18+Math.floor(k/3)*40;
+      e.do(T.mv(px,py), T.cl(()=>{ e.target=0; l.count++; l.max=Math.max(l.max,e.data.speed); l.pulse=world.time; e.labelBelow=true; }), T.cl(done));
+    }));
+  });
+  const trucks=[];
+  const ctrl = spawn({kind:'ctrl'});
+  ctrl.do(T.un(()=>cars.every(c=>c.finished)), T.wt(.7), T.cl(()=>{
+    cars.forEach(c=>c.do(T.fd(.3,.6)));
+    lots.forEach((l,k)=>{
+      const tr = spawn({kind:'truck',w:62,h:28,x:l.x+l.w+24,y:l.cy,alpha:0,color:'#a24bff',label:`${l.d} · ${l.count} · ${l.max}`,spd:180});
+      tr.target=0; tr.angle=0;
+      tr.do(T.fd(1,.3), T.wt(k*1.5), T.mv(MX,l.cy), T.mv(MX,ROADY), ...enterResult(tr,[l.d,l.count,l.max]));
+      trucks.push(tr);
+    });
+  }));
+  finishWhen(()=>trucks.length===lots.length && trucks.every(t=>t.finished));
+  scene = { draw(c,t){
+    lots.forEach(l=>{
+      const bx=l.x+l.w-34, by=l.cy-l.h/2-2, pulse = l.pulse && t-l.pulse<.35 ? 1.25:1;
+      c.save(); c.translate(bx,by); c.scale(pulse,pulse);
+      c.fillStyle='#a24bff'; c.shadowColor='#a24bff'; c.shadowBlur=12; rr(c,-62,-12,96,24,12); c.fill(); c.shadowBlur=0;
+      text(c,`${l.count} · max ${l.max||'-'}`,-14,0,{size:11,color:'#fff'}); c.restore();
+    });
+  }};
+  return cols;
+}
+
+/* ---- JOIN: crew vans pair with matching cars ---- */
+function sceneJoin(){
+  const cols=['model','crew'];
+  const CB={x:350,y:16,w:250,h:84};
+  const PX=470, CARY=ROADY+16, VANY=ROADY-16;
+  const NM={x:380,y:388,w:180,h:112};
+  drawBackdrop(sx);
+  road(sx,[[G.doorX,ROADY],[R.x,ROADY]],60);
+  road(sx,[[PX,CB.y+CB.h],[PX,ROADY]],30);
+  road(sx,[[PX,ROADY],[PX,NM.y+20]],30);
+  drawLot(sx,NM.x,NM.y,NM.w,NM.h,'NO MATCH','#ff3b4e');
+  drawBuilding(sx,CB,'crews','#22e4ff','');
+  text(sx,'ON c.owner_id = cr.id',PX+12,ROADY-50,{size:10,color:'#22e4ff',align:'left',weight:'400'});
+  drawGarageAndResult(sx);
+  const vanSlot = i=>[CB.x+30+i*47, CB.y+42];
+  const parked = CREWS.map((cr,i)=>{ const [x,y]=vanSlot(i); const v=spawn({kind:'van',w:36,h:20,x,y,color:CREW_PAINT[cr.id],label:'#'+cr.id,labelBelow:true,data:cr}); v.angle=v.target=Math.PI/2; return v; });
+  const cars = makeCars();
+  let nm=0;
+  cars.forEach((e,i)=>{
+    e.do(T.wt(i*2.5), ...leaveGarage(e), T.mv(G.doorX+40,CARY), T.mv(PX-10,CARY), T.cl(()=>{
+      const crew = CREWS.find(c=>c.id===e.data.owner_id);
+      if(!crew){
+        e.bubble={text:`owner ${e.data.owner_id}? NO MATCH`,color:'#ff3b4e',t:1.6};
+        const k=nm++; e.do(T.wt(.6), T.mv(PX,CARY+20), T.mv(PX,NM.y+50), T.mv(NM.x+50+k*70,NM.y+60), T.cl(x=>x.target=0), T.fd(.5,.4), T.cl(done));
+        return;
+      }
+      const ci = CREWS.indexOf(crew), [vx,vy]=vanSlot(ci);
+      const pv = parked[ci]; pv.bubble={text:`id ${crew.id} ✔`,color:'#22e4ff',dark:true,t:1};
+      const van = spawn({kind:'van',w:40,h:22,x:vx,y:vy,color:CREW_PAINT[crew.id],label:crew.crew,spd:260});
+      van.angle=van.target=Math.PI/2;
+      van.do(T.mv(vx,CB.y+CB.h+14), T.mv(PX,CB.y+CB.h+14), T.mv(PX,VANY-22), T.mv(PX+8,VANY), T.cl(v=>{v.target=0; v.arrived=true;}));
+      e.bubble={text:`owner_id ${e.data.owner_id}`,color:'#22e4ff',dark:true,t:1.2};
+      e.do(T.un(()=>van.arrived), T.wt(.45), T.cl(()=>{
+        e.bubble={text:'PAIRED',color:'#3bff9e',dark:true,t:.8};
+        van.do(T.mv(R.inX,VANY,190), T.fd(0,.45), T.cl(done));
+        e.do(T.mv(PX+8,CARY,190), ...enterResult(e,[e.data.model,crew.crew],CARY));
+      }));
+    }));
+  });
+  // controller: once every car is resolved, crews with no cars get dropped too
+  const unused = CREWS.filter(cr=>!CARS.some(c=>c.owner_id===cr.id));
+  const ctrl = spawn({kind:'ctrl'});
+  ctrl.do(T.un(()=>cars.every(c=>c.finished)), T.wt(.4), T.cl(()=>{
+    unused.forEach((cr,k)=>{ const v=parked[CREWS.indexOf(cr)]; v.bubble={text:'NO CARS · dropped',color:'#ff3b4e',t:1.8};
+      v.do(T.wt(.6), T.mv(v.x,CB.y+CB.h+14), T.mv(PX+50,CB.y+CB.h+14), T.mv(PX+50,NM.y+30), T.mv(NM.x+NM.w-30-k*40,NM.y+60), T.cl(x=>x.target=0), T.fd(.5,.4), T.cl(done)); });
+  }), T.un(()=>unused.every(cr=>parked[CREWS.indexOf(cr)].finished)), T.cl(done));
+  finishWhen(()=>ctrl.finished);
+  scene = { draw(){} };
+  return cols;
+}
+
+/* =========================================================
+   MISSION RUNNER
+   ========================================================= */
+const state = { current:0, rows:[], cols:[], passed:new Set(), cash:0, plan:null };
+const $ = s=>document.querySelector(s);
+const tbody = $('#resultTable tbody'), thead = $('#resultTable thead');
+
+function finishWhen(cond){
+  const run = world.runId;
+  spawn({kind:'ctrl'}).do(T.un(cond), T.wt(.4), T.cl(()=>{ if(run===world.runId) missionComplete(); }));
+}
+function setStatus(s){ $('#status').textContent=s; }
+function addRow(vals){
+  state.rows.push(vals);
+  if(state.rows.length===1) tbody.innerHTML='';
+  const tr=document.createElement('tr'); tr.className='flash';
+  tr.innerHTML = vals.map(v=>`<td class="${typeof v==='number'?'num':''}">${esc(String(v))}</td>`).join('');
+  tbody.appendChild(tr);
+  $('#rowCount').textContent = state.rows.length+(state.rows.length===1?' row':' rows');
+}
+function resetTable(cols){
+  state.rows=[]; state.cols=cols;
+  thead.innerHTML='<tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr>';
+  tbody.innerHTML=`<tr class="empty"><td colspan="${cols.length}">waiting for cars…</td></tr>`;
+  $('#rowCount').textContent='0 rows';
+}
+
+function freePlan(){
+  const s=$('#frSelect').value, w=$('#frWhere').value, o=$('#frOrder').value, l=$('#frLimit').value;
+  const plan={cols:s==='*'?['*']:s.split(',').map(x=>x.trim())};
+  if(w){ const m=w.match(/^(\w+)\s*(>|<|=)\s*(.+)$/); const raw=m[3].trim(); plan.where={col:m[1],op:m[2],val:raw.startsWith("'")?raw.slice(1,-1):Number(raw)}; }
+  if(o){ const [col,dir]=o.split(' '); plan.order={col,dir}; }
+  if(l) plan.limit=Number(l);
+  let sql=`SELECT ${s}\nFROM cars`;
+  if(w) sql+=`\nWHERE ${w}`; if(o) sql+=`\nORDER BY ${o}`; if(l) sql+=`\nLIMIT ${l}`;
+  return {plan, sql: sql+';'};
+}
+
+async function runMission(idx, {retype=true}={}){
+  const run = ++world.runId;
+  state.current = idx;
+  const m = MISSIONS[idx];
+  document.querySelectorAll('.mission').forEach((b,i)=>{ b.classList.toggle('active',i===idx); b.setAttribute('aria-selected',i===idx); });
+  $('#briefTitle').textContent = `${idx+1}. ${m.title}`;
+  $('#briefText').textContent = m.brief;
+  $('#briefReward').textContent = '+$'+m.reward.toLocaleString();
+  $('#freeroam').classList.toggle('show', !!m.free);
+  let plan=m.plan, sql=m.sql;
+  if(m.free){ const fp=freePlan(); plan=fp.plan; sql=fp.sql; }
+  state.plan = plan; state.sql = sql;
+  // reset world
+  world.ents=[]; world.active=false; scene=null;
+  $('#banner').classList.remove('show');
+  const cols = colsOf(plan); resetTable(cols);
+  buildScene(plan);           // draws static layer + spawns parked entities
+  world.active=false;         // frozen until typed
+  // type the query
+  setStatus('TYPING QUERY…');
+  const box=$('#sqlbox');
+  if(retype){
+    for(let i=0;i<=sql.length;i++){
+      if(run!==world.runId) return;
+      box.innerHTML = highlight(sql.slice(0,i))+'<span class="caret"></span>';
+      await sleep((sql[i-1]==='\n'?90:28)/world.speed);
+    }
+  }
+  box.innerHTML = highlight(sql);
+  if(run!==world.runId) return;
+  setStatus('▶ RUNNING · '+(m.free?'FREE ROAM':'MISSION '+(idx+1)));
+  world.active=true;
+}
+function buildScene(plan){
+  world.ents=[]; world.time=0;
+  if(plan.group) sceneGroup(); else if(plan.join) sceneJoin(); else scenePipeline(plan);
+}
+const sleep = ms=>new Promise(r=>setTimeout(r,ms));
+
+function missionComplete(){
+  world.active=true;
+  const m = MISSIONS[state.current];
+  const expected = computeSQL(state.plan);
+  const ok = JSON.stringify(expected)===JSON.stringify(state.rows);
+  if(!ok) console.error('Result mismatch', {expected, got:state.rows});
+  window.__lastRun = {mission:state.current, sql:state.sql, rows:state.rows.slice(), cols:state.cols.slice(), ok};
+  setStatus(`✔ DONE · ${state.rows.length} ROW${state.rows.length===1?'':'S'}`);
+  const first = !state.passed.has(state.current);
+  $('#bannerSmall').innerHTML = first ? `+$${m.reward.toLocaleString()} <b>RESPECT +</b>` : `${state.rows.length} rows · <b>replay</b>`;
+  const b=$('#banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+  if(first){
+    state.passed.add(state.current);
+    addCash(m.reward);
+    const btn=document.querySelectorAll('.mission')[state.current]; btn.classList.add('done'); btn.querySelector('.mstat').textContent='PASSED';
+    renderStars();
+  }
+}
+function addCash(n){
+  const start=state.cash, end=state.cash+n, t0=performance.now(); state.cash=end;
+  const el=$('#cash'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  (function tick(now){ const k=Math.min(1,(now-t0)/900); el.textContent='$'+Math.round(start+(end-start)*k).toLocaleString(); if(k<1) requestAnimationFrame(tick); })(t0);
+}
+function renderStars(){
+  const passedStory=[...state.passed].filter(i=>i<6).length;
+  $('#stars').innerHTML = Array.from({length:6},(_,i)=>`<div class="star ${i<passedStory?'on':''}"></div>`).join('');
+}
+
+/* =========================================================
+   MAIN LOOP (map)
+   ========================================================= */
+let last=performance.now(), boardVisible=false;
+function loop(now){
+  const raw = Math.min(0.05,(now-last)/1000); last=now;
+  if(world.active){
+    const dt = raw*world.speed;
+    world.time += dt;
+    // sub-step at high speed so sync points stay tight
+    const n = Math.ceil(dt/0.03), h=dt/n;
+    for(let s=0;s<n;s++) for(const e of world.ents.slice()) stepEntity(e,h);
+  } else world.time += raw;
+  if(boardVisible) drawCity();
+  requestAnimationFrame(loop);
+}
+
+/* =========================================================
+   HERO: synthwave skyline
+   ========================================================= */
+const hero = document.getElementById('heroCanvas');
+const hx = hero.getContext('2d');
+let HW=0, HH=0, layers=[], sunCanvas=null, heroVisible=true, heroStars=[], heroCars=[];
+function rand(a,b){ return a+Math.random()*(b-a); }
+function setupHero(){
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  HW=hero.clientWidth; HH=hero.clientHeight;
+  hero.width=HW*dpr; hero.height=HH*dpr; hx.setTransform(dpr,0,0,dpr,0,0);
+  const horizon=HH*0.66;
+  // sun with slits
+  const r=Math.min(HW,HH)*0.3;
+  sunCanvas=document.createElement('canvas'); sunCanvas.width=r*2; sunCanvas.height=r*2;
+  const s=sunCanvas.getContext('2d'); const g=s.createLinearGradient(0,0,0,r*2);
+  g.addColorStop(0,'#ffe66b'); g.addColorStop(.5,'#ff8a3d'); g.addColorStop(1,'#ff2e88');
+  s.fillStyle=g; s.beginPath(); s.arc(r,r,r,0,7); s.fill();
+  s.globalCompositeOperation='destination-out';
+  for(let k=0;k<9;k++){ const y=r*1.0+k*k*r*0.014+k*r*0.05; s.fillRect(0,y,r*2,2+k*1.3); }
+  // building layers
+  const defs=[{speed:6,minH:.14,maxH:.3,col:'#1a0b33',win:.15,base:horizon},{speed:14,minH:.12,maxH:.32,col:'#12072a',win:.25,base:horizon+6},{speed:28,minH:.08,maxH:.22,col:'#0a0418',win:.35,base:horizon+14}];
+  layers = defs.map(d=>{
+    const bs=[]; let x=0; const total=HW+400;
+    while(x<total){ const w=rand(40,110); const h=rand(d.minH,d.maxH)*HH; const wins=[];
+      for(let wy=10; wy<h-12; wy+=14) for(let wx=7; wx<w-9; wx+=12) if(Math.random()<d.win) wins.push({x:wx,y:wy,ph:rand(0,6.28),f:rand(.2,1.6),c:['#22e4ff','#ff2e88','#ffcc33','#fff3c4'][Math.floor(rand(0,4))]});
+      bs.push({x,w,h,wins,antenna:Math.random()<.25}); x+=w+rand(2,14); }
+    return {...d,bs,total:x};
+  });
+  heroStars = Array.from({length:110},()=>({x:rand(0,HW),y:rand(0,horizon*0.6),r:rand(.4,1.4),ph:rand(0,6)}));
+  heroCars = Array.from({length:7},(_,i)=>({x:(i*HW/7*2)%HW+(i%2)*HW/14,lane:i%2,speed:i%2?-170:230,col:['#ff2e88','#22e4ff','#ffcc33','#3bff9e','#a24bff','#ff8a1f','#ffffff'][i],len:rand(60,80)}));
+}
+function palm(c,x,base,h){
+  c.strokeStyle='#05020c'; c.lineWidth=6; c.beginPath(); c.moveTo(x,base); c.quadraticCurveTo(x+12,base-h*.5,x+4,base-h); c.stroke();
+  c.fillStyle='#05020c';
+  for(let k=0;k<7;k++){ const a=-Math.PI/2+(k-3)*0.48; c.beginPath(); c.moveTo(x+4,base-h);
+    c.quadraticCurveTo(x+4+Math.cos(a)*h*.35,base-h+Math.sin(a)*h*.35-12,x+4+Math.cos(a)*h*.5,base-h+Math.sin(a)*h*.5+18);
+    c.quadraticCurveTo(x+4+Math.cos(a)*h*.3,base-h+Math.sin(a)*h*.3,x+4,base-h); c.fill(); }
+}
+function drawHero(t){
+  const horizon=HH*0.66, c=hx;
+  const sky=c.createLinearGradient(0,0,0,horizon);
+  sky.addColorStop(0,'#05031a'); sky.addColorStop(.45,'#2a0b4a'); sky.addColorStop(.8,'#a0136b'); sky.addColorStop(1,'#ff6a3d');
+  c.fillStyle=sky; c.fillRect(0,0,HW,horizon+20);
+  heroStars.forEach(s=>{ c.globalAlpha=.4+.6*Math.abs(Math.sin(t*.8+s.ph)); c.fillStyle='#fff'; c.fillRect(s.x,s.y,s.r,s.r); }); c.globalAlpha=1;
+  if(sunCanvas){ c.save(); c.shadowColor='#ff5a7a'; c.shadowBlur=60; c.drawImage(sunCanvas,HW/2-sunCanvas.width/2,horizon-sunCanvas.height*0.95); c.restore(); }
+  // ground grid
+  const gg=c.createLinearGradient(0,horizon,0,HH); gg.addColorStop(0,'#1b0530'); gg.addColorStop(1,'#05070e');
+  c.fillStyle=gg; c.fillRect(0,horizon,HW,HH-horizon);
+  c.strokeStyle='rgba(255,46,136,.45)'; c.lineWidth=1;
+  const roadTop=HH*0.82;
+  for(let k=0;k<14;k++){ const p=((k+(t*0.6)%1)/14); const y=horizon+(roadTop-horizon)*p*p; c.globalAlpha=p; c.beginPath(); c.moveTo(0,y); c.lineTo(HW,y); c.stroke(); }
+  c.globalAlpha=1;
+  for(let k=-20;k<=20;k++){ c.beginPath(); c.moveTo(HW/2+k*30,horizon); c.lineTo(HW/2+k*220,roadTop); c.stroke(); }
+  // parallax buildings
+  layers.forEach((L,li)=>{
+    const off=(t*L.speed)%L.total;
+    for(const rep of [0,1]) L.bs.forEach(b=>{
+      const x=b.x-off+rep*L.total; if(x>HW||x+b.w<0) return;
+      const y=L.base-b.h; c.fillStyle=L.col; c.fillRect(x,y,b.w,b.h);
+      if(b.antenna){ c.fillRect(x+b.w/2-1,y-18,2,18); c.fillStyle=Math.sin(t*3+b.x)>0?'#ff2040':'#401018'; c.fillRect(x+b.w/2-2,y-20,4,4); }
+      b.wins.forEach(w=>{ const on=Math.sin(t*w.f+w.ph)>-0.3; if(!on) return; c.fillStyle=w.c; c.globalAlpha=li===2?.85:.55; c.fillRect(x+w.x,y+w.y,6,7); });
+      c.globalAlpha=1;
+    });
+    if(li===1){ // palms between layers
+      const poff=(t*22)%300;
+      for(let px=-poff; px<HW+300; px+=300) palm(c,px+120,horizon+22,HH*0.2);
+    }
+  });
+  // highway
+  const ry=HH*0.82, rh=HH*0.18;
+  c.fillStyle='#0b0d18'; c.fillRect(0,ry,HW,rh);
+  c.fillStyle='#ff2e88'; c.shadowColor='#ff2e88'; c.shadowBlur=12; c.fillRect(0,ry,HW,3); c.shadowBlur=0;
+  c.fillStyle='rgba(255,204,51,.7)'; const doff=(t*300)%80; for(let x=-doff;x<HW;x+=80) c.fillRect(x,ry+rh*.5-2,40,4);
+  heroCars.forEach(car=>{
+    car.x += car.speed*(1/60); if(car.speed>0&&car.x>HW+100) car.x=-100; if(car.speed<0&&car.x<-100) car.x=HW+100;
+    const y = ry+(car.lane? rh*.22 : rh*.66), dir=Math.sign(car.speed), L=car.len;
+    c.save(); c.translate(car.x,y); c.scale(dir,1);
+    c.fillStyle=car.col; c.shadowColor=car.col; c.shadowBlur=14; rr(c,-L/2,-10,L,16,5); c.fill();
+    c.shadowBlur=0; c.fillStyle='#0b0d18'; rr(c,-L/4,-20,L/2.2,12,4); c.fill();
+    c.fillStyle='rgba(150,220,255,.5)'; c.fillRect(-L/4+4,-18,L/2.2-8,7);
+    c.fillStyle='#05070e'; c.beginPath(); c.arc(-L/3,6,6,0,7); c.arc(L/3,6,6,0,7); c.fill();
+    c.fillStyle='#fff6c0'; c.shadowColor='#fff6c0'; c.shadowBlur=18; c.fillRect(L/2-4,-7,4,4);
+    c.fillStyle='#ff2040'; c.shadowColor='#ff2040'; c.fillRect(-L/2,-7,4,4);
+    c.restore();
+  });
+}
+let heroT=0, heroLast=performance.now();
+function heroLoop(now){
+  const dt=Math.min(.05,(now-heroLast)/1000); heroLast=now;
+  if(heroVisible){ heroT+=dt; drawHero(heroT); }
+  requestAnimationFrame(heroLoop);
+}
+
+/* =========================================================
+   STATIC CONTENT: mission list, rules, records
+   ========================================================= */
+function buildUI(){
+  $('#missionList').innerHTML = MISSIONS.map((m,i)=>`<button class="mission" role="tab" type="button" data-i="${i}"><span class="mnum">${i+1}</span><span class="mname">${m.title}<span class="mtag">${m.tag}</span></span><span class="mstat">$${m.reward.toLocaleString()}</span></button>`).join('');
+  document.querySelectorAll('.mission').forEach(b=>b.addEventListener('click',()=>runMission(+b.dataset.i)));
+  const opt=(arr)=>arr.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');
+  $('#frSelect').innerHTML=opt(FREE.select); $('#frWhere').innerHTML=opt(FREE.where); $('#frOrder').innerHTML=opt(FREE.order); $('#frLimit').innerHTML=opt(FREE.limit);
+  $('#frSelect').value='model, speed'; $('#frWhere').value='speed > 150'; $('#frLimit').value='2';
+  ['#frSelect','#frWhere','#frOrder','#frLimit'].forEach(s=>$(s).addEventListener('change',()=>{ if(state.current===6) $('#sqlbox').innerHTML=highlight(freePlan().sql); }));
+  $('#frRun').addEventListener('click',()=>runMission(6));
+  $('#replay').addEventListener('click',()=>runMission(state.current));
+  document.querySelectorAll('.spd').forEach(b=>b.addEventListener('click',()=>{ world.speed=+b.dataset.s; document.querySelectorAll('.spd').forEach(x=>x.classList.toggle('on',x===b)); }));
+  renderStars();
+
+  const signs=[
+    ['FROM','green','1','Find the building. Which table are the cars coming out of?','the garage'],
+    ['JOIN','green','2','Bring in a second building and pair rows that match ON a condition.','crew vans'],
+    ['WHERE','green','3','Checkpoint. Test each row on its own; failures are impounded.','police checkpoint'],
+    ['GROUP BY','green','4','Park rows into one lot per value. Each lot becomes one row.','district lots'],
+    ['HAVING','blue','5','A checkpoint for lots: filter whole groups after counting them.','lot inspector'],
+    ['SELECT','blue','6','Decide which columns to paint on the result. Aliases are born here.','RESULT building'],
+    ['ORDER BY','blue','7','Sorting yard. Waits for every row, then lines them up.','sorting yard'],
+    ['LIMIT','blue','8','Toll gate. Lets n rows through and slams shut.','toll gate'],
+  ];
+  $('#signs').innerHTML = signs.map(([c,col,n,p,w])=>`<div class="sign ${col}"><span class="exit">EXIT ${n}</span><div class="clause">${c}<span class="arrow">${col==='green'?'↗':'→'}</span></div><p>${p}</p><div class="where">ON THE MAP: ${w}</div></div>`).join('');
+
+  const tableHTML=(cols,rows)=>'<thead><tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>`<td class="${typeof r[c]==='number'?'num':''}">${esc(String(r[c]))}</td>`).join('')+'</tr>').join('')+'</tbody>';
+  $('#carsTable').innerHTML = tableHTML(CAR_COLS,CARS);
+  $('#crewsTable').innerHTML = tableHTML(['id','crew','boss'],CREWS);
+}
+
+/* =========================================================
+   BOOT
+   ========================================================= */
+buildUI();
+setupHero();
+window.addEventListener('resize',()=>{ clearTimeout(window.__rz); window.__rz=setTimeout(setupHero,150); });
+// prepare mission 1 frozen in the garage until the board scrolls into view
+(function prep(){ const m=MISSIONS[0]; state.plan=m.plan; resetTable(colsOf(m.plan)); buildScene(m.plan); $('#sqlbox').innerHTML='<span class="p">-- scroll here to start mission 1</span><span class="caret"></span>';
+  $('#briefTitle').textContent='1. '+m.title; $('#briefText').textContent=m.brief; $('#briefReward').textContent='+$'+m.reward; document.querySelector('.mission').classList.add('active'); })();
+let autoStarted=false;
+const io = new IntersectionObserver(entries=>entries.forEach(en=>{
+  if(en.target.id==='top') heroVisible=en.isIntersecting;
+  if(en.target.id==='city'){ boardVisible=en.isIntersecting; if(en.isIntersecting && !autoStarted){ autoStarted=true; runMission(0); } }
+}),{threshold:0.25});
+io.observe(document.getElementById('top')); io.observe(city);
+requestAnimationFrame(loop); requestAnimationFrame(heroLoop);
+
+// small hook for automated tests
+window.SQLCITY = { runMission, computeSQL, MISSIONS, state, world, freePlan, setSpeed:s=>{world.speed=s;} };
+</script>
+</body>
+</html>
